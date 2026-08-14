@@ -12,36 +12,38 @@ from docxtpl import DocxTemplate
 from docx import Document
 from docxcompose.composer import Composer
 
-def preprocess_excel(software_file, property_file, notice_date):
+def preprocess_excel(software_file, property_file, notice_date, max_dq=None):
 
     # Read software export
     df = pd.read_excel(software_file)
     df = df.rename(columns=df.iloc[0]).iloc[1:]
-    df = df[['Property', 'Unit', 'Tenant', 'Total Owed at #ToDate']]
+    try:
+        df = df[['Property', 'Unit', 'Tenant', 'Total Owed at #ToDate']]
+    except KeyError as e:
+        st.error(f"❌ Structural layout mismatch! Could not locate expected columns: {e}")
+        st.stop()
+
     df = df.dropna(subset=['Property'])
 
     # Read property mapping
     property_df = pd.read_excel(property_file)
-
     # Clean column names
     df.columns = df.columns.str.strip()
     property_df.columns = property_df.columns.str.strip()
-
     # Clean Property field
     df["Property"] = df["Property"].astype(str).str.strip()
-
     # Clean Unit
     df["Unit"] = df["Unit"].astype(str).str.strip()
-
     # Tenant Name cleanup
     df["Tenant_Name"] = df["Tenant"].astype(str).str.split(" \(", n=1).str[0].str.strip()
-
-    # Keep only balance >= 1
+    # Keep only balance >= 1 & <= Max Delinquency
     df = df[df["Total Owed at #ToDate"] >= 1]
-
+        if max_dq is not None:
+        df = df[(df["Total Owed at #ToDate"] >= 1) & (df["Total Owed at #ToDate"] <= max_dq)]
+    else:
+        df = df[df["Total Owed at #ToDate"] >= 1]
     # Convert Total Owed
     df["Total_Owed"] = pd.to_numeric(df["Total Owed at #ToDate"], errors="coerce").round(2).map("{:,.2f}".format)
-
     # Merge property details
     df = df.merge(property_df[["Property", "Leasing_Office", "Email", "Property_Name"]], on="Property", how="left")
 
@@ -49,7 +51,6 @@ def preprocess_excel(software_file, property_file, notice_date):
 
     # Select final columns
     df = df[["Date", "Property", "Unit", "Tenant_Name", "Total_Owed", "Leasing_Office", "Email", "Property_Name"]]
-
     # Reset index
     df = df.reset_index(drop=True)
 
@@ -135,7 +136,17 @@ with top_middle_r.container(border=True, height="stretch", horizontal_alignment=
             st.caption("⚠️ Dummy file missing from repository.")
 
 with top_right.container(border=True, height="stretch", horizontal_alignment="center", vertical_alignment="center"):
-    notice_date = st.date_input("Select Projection Date", value=datetime.today(), format="MM/DD/YYYY")
+    notice_date = st.date_input("Select Notice Date", value=datetime.today(), format="MM/DD/YYYY")
+    
+    # Initialize a global UI placeholder variable 
+    # to collect user threshold parameters once the files are actively uploaded.
+    max_dq_input = st.number_input(
+            "Filter Max Delinquency ($)", 
+            min_value=1.00,
+            value=15000.00, # Default option uses full collection maximum
+            step=500.00,
+            help="Notices will ONLY generate for tenants owing equal to or less than this dollar limit amount."
+        )
 
 if not (software_file and property_file and template_file):
     st.info("💡 **Quick Start Guide:** Download the three placeholder template assets above, then re-upload them into their designated drop zones to test out the full compilation script pipeline.")
@@ -145,7 +156,7 @@ if not (software_file and property_file and template_file):
 if software_file and property_file and template_file:
     
     # Process files safely
-    df = preprocess_excel(software_file, property_file, notice_date)
+    df = preprocess_excel(software_file, property_file, notice_date, max_dq)
 
     with st.expander("📋 See Processed Excel Data Preview"):
         st.dataframe(df, hide_index=True, width='stretch')
