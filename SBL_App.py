@@ -139,7 +139,7 @@ with top_right.container(border=True, height="stretch", horizontal_alignment="ce
     
     # Initialize a global UI placeholder variable 
     # to collect user threshold parameters once the files are actively uploaded.
-    max_dq_input = st.number_input(
+    max_dq = st.number_input(
             "Filter Max Delinquency ($)", 
             min_value=1.00,
             value=None,
