@@ -37,8 +37,7 @@ def preprocess_excel(software_file, property_file, notice_date, max_dq=None):
     # Tenant Name cleanup
     df["Tenant_Name"] = df["Tenant"].astype(str).str.split(" \(", n=1).str[0].str.strip()
     # Keep only balance >= 1 & <= Max Delinquency
-    df = df[df["Total Owed at #ToDate"] >= 1]
-        if max_dq is not None:
+    if max_dq is not None:
         df = df[(df["Total Owed at #ToDate"] >= 1) & (df["Total Owed at #ToDate"] <= max_dq)]
     else:
         df = df[df["Total Owed at #ToDate"] >= 1]
@@ -143,7 +142,7 @@ with top_right.container(border=True, height="stretch", horizontal_alignment="ce
     max_dq_input = st.number_input(
             "Filter Max Delinquency ($)", 
             min_value=1.00,
-            value=15000.00, # Default option uses full collection maximum
+            value=None,
             step=500.00,
             help="Notices will ONLY generate for tenants owing equal to or less than this dollar limit amount."
         )
